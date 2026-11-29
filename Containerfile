@@ -128,6 +128,14 @@ install -m 0755 "$tmp/agent-browser" /usr/local/bin/agent-browser
 record_version agent-browser
 INSTALL
 
+RUN <<'INSTALL' /bin/bash
+source /usr/local/share/sandbox-build-common.sh
+manifest=/usr/local/share/sandbox-tools.txt
+fetch https://starship.rs/install.sh "$tmp/starship.sh"
+sh "$tmp/starship.sh" -y -b /usr/local/bin
+record_version starship
+INSTALL
+
 FROM base AS editors
 
 # Changing this argument refreshes this phase while reusing the Fedora base.
@@ -170,6 +178,19 @@ COPY container/helix-languages.toml /opt/sandbox/helix/languages.toml
 COPY container/hx /usr/local/bin/hx
 RUN chmod 0755 /usr/local/bin/nvim /usr/local/bin/hx
 
+COPY container/starship.toml /opt/sandbox/starship.toml
+RUN <<'INSTALL' /bin/bash
+cat >> /etc/bashrc <<'BASHRC'
+
+if [[ $- == *i* ]] && command -v starship >/dev/null 2>&1; then
+  if [[ ! -f ${STARSHIP_CONFIG:-$HOME/.config/starship.toml} ]]; then
+    export STARSHIP_CONFIG=/opt/sandbox/starship.toml
+  fi
+  eval "$(starship init bash)"
+fi
+BASHRC
+INSTALL
+
 COPY container/browser-skill.md /opt/sandbox/skills/agent-browser/SKILL.md
 RUN for skills_dir in /home/agent/.agents/skills /home/agent/.claude/skills; do \
         install -d -o agent -g agent "${skills_dir%/skills}" "$skills_dir" "$skills_dir/agent-browser" \
@@ -185,7 +206,7 @@ ENV HOME=/home/agent \
 WORKDIR /workspace
 USER agent:agent
 RUN codex --version && claude --version && grok --version && agent-browser --version \
-    && bun --version && uv --version && python3 --version && hc --version \
+    && bun --version && uv --version && python3 --version && hc --version && starship --version \
     && /usr/bin/nvim --version \
     && test -x /usr/local/bin/roslyn-language-server \
     && hx --health c-sharp | rg 'roslyn-language-server' \

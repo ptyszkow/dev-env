@@ -75,8 +75,10 @@ peer=$!
 '
 wait "$peer"
 "${run[@]}" dev-env bash -se <<'CHECK'
-set -o pipefail
-for cmd in git rg fd jq bun bunx uv rustfmt cargo-clippy clang cmake ninja; do command -v "$cmd"; done
+set -euo pipefail
+for cmd in git rg fd jq bun bunx uv rustfmt cargo-clippy clang cmake ninja starship; do command -v "$cmd"; done
+test "$(uname -n)" = sandbox
+bash -ic '[[ $PROMPT_COMMAND == *starship* ]]'
 printf 'fn main() { println!("rust"); }\n' > hello.rs
 rustc hello.rs -o hello-rust
 ./hello-rust | rg -x rust

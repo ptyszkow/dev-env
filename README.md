@@ -25,6 +25,8 @@ podman exec -it dev-env grok
 
 `exec` runs a command in the running container, and `-it` gives it an interactive terminal. All four commands run as the same user in `/workspace` with `HOME=/home/agent`.
 
+The container hostname is `sandbox`. Interactive Bash starts [Starship](https://starship.rs/). The prompt shows that hostname, the working directory, the git branch, and language versions when a project file is present. The host terminal needs a [Nerd Font](https://www.nerdfonts.com/) for the icons. A `~/.config/starship.toml` file on the home volume overrides the image default.
+
 The Codex `-c` option stores credentials in a file in its persistent home. Use `podman stop dev-env` to stop the container.
 
 On first use, sign in from the agent’s terminal. For device-code login, append `login --device-auth` to the Codex or Grok command. For Claude, append `auth login`.
@@ -38,6 +40,25 @@ Recreating the container discards changes made only in its writable layer, such 
 
 If you already use the former shared volume and want to keep its data, set `SANDBOX_HOME_VOLUME=ai-sandbox-codex` before recreating.
 
+## Install and try packages while running
+
+Install, update, or remove Fedora packages from a host terminal while the container is running:
+
+```sh
+podman exec -it --user root dev-env dnf install -y tree
+podman exec -it dev-env tree /workspace
+podman exec -it --user root dev-env dnf upgrade -y tree
+podman exec -it --user root dev-env dnf remove -y tree
+```
+
+For system configuration changes, open a root shell with `podman exec -it --user root dev-env bash`. Use your regular `podman exec -it dev-env bash` session to edit project files and run tests. The container uses Podman's default capabilities; normal sessions still run as `agent`, and `no-new-privileges` remains enabled. Select root explicitly through Podman rather than using `sudo` inside the container. [Podman exec user selection](https://docs.podman.io/en/stable/markdown/podman-exec.1.html)
+
+If your container was created with the previous capability settings, recreate it once with `podman compose up -d --no-build --force-recreate dev-env`, including your usual overlay files. This closes open sessions and discards the old container's writable layer. Subsequent package changes take effect without a rebuild or restart.
+
+Runtime system packages and configuration changes survive `podman stop` / `podman start`, but are lost when the container is recreated. Once an experiment works, add its packages or configuration to `Containerfile` and rebuild to make it reproducible.
+
+Project dependencies can be installed in a regular session, for example `uv add requests` in a Python project or `bun add lodash` in a Bun project. Their manifests and project files persist in `/workspace`; tools installed under `/home/agent` persist in the home volume.
+
 ## Bash aliases
 
 Add these to your host’s `~/.bashrc`, adjust `DEV_ENV_DIR` to your clone, then run `source ~/.bashrc`.
@@ -48,9 +69,13 @@ alias deb='(cd -- "$DEV_ENV_DIR" && podman compose build dev-env)'
 alias des='(cd -- "$DEV_ENV_DIR" && podman compose up -d --no-build dev-env)'
 alias der='(cd -- "$DEV_ENV_DIR" && podman compose up -d --no-build --force-recreate dev-env)'
 alias dex='podman exec -it dev-env bash'
+alias dhx='podman exec -it dev-env hx'
+alias dnv='podman exec -it dev-env nvim'
 ```
 
 Use `deb && des` for first setup, `des` to start, `der` to replace the container, and `dex` to open Bash. The `des` and `der` aliases start the base configuration. If you use voice or skills, add the same `-f compose.yaml -f <overlay>` flags to those aliases so the mounts are applied on every start.
+
+Use `dhx` for Helix and `dnv` for Neovim. Pass file paths relative to `/workspace` or use an absolute container path.
 
 ## When to rebuild or recreate
 

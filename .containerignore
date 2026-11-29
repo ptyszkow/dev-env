@@ -9,3 +9,4 @@ container/*
 !container/helix-config.toml
 !container/helix-languages.toml
 !container/hx
+!container/starship.toml
