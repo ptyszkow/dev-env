@@ -1,0 +1,103 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+mkdir -p models output
+
+# Leave exactly one model= line active. A later active line wins.
+# File names and download steps are in README2.md.
+model=atomic
+# model=sakura
+
+prompt='create flying ship'
+output=
+output_set=0
+count=
+seed=
+seed_set=0
+usage() {
+  echo "usage: $0 [-p PROMPT] [-o FILE] [-n COUNT] [-s SEED]" >&2
+}
+while getopts ':p:o:n:s:' opt; do
+  case $opt in
+    p) prompt=$OPTARG ;;
+    o)
+      output=$OPTARG
+      output_set=1
+      ;;
+    n) count=$OPTARG ;;
+    s)
+      seed=$OPTARG
+      seed_set=1
+      ;;
+    :)
+      usage
+      exit 1
+      ;;
+    ?)
+      usage
+      exit 1
+      ;;
+  esac
+done
+shift $((OPTIND - 1))
+if [ $# -ne 0 ]; then
+  usage
+  exit 1
+fi
+if [ "$output_set" -eq 0 ]; then
+  output=$(date +%Y%m%d%H%M%S).png
+fi
+if [ -n "$count" ]; then
+  case $count in
+    *[!0-9]* | '' | 0*)
+      echo "count must be a positive integer" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+case $model in
+  atomic)
+    diffusion=/models/Qwen-Image-2.1-Turbo-AD-Q4_K.gguf
+    llm=/models/Qwen-Image-2.1-Turbo-Abliterated-Uncensored-Q8_0.gguf
+    vae=/models/qwen_image_2.1_vae_bf16.safetensors
+    ;;
+  sakura)
+    diffusion=/models/Sakura-Image-2.1-Turbo-Q4_K_M-3.77GiB.gguf
+    llm=/models/Sakura-TextEncoder-Qwen3VL-8B-Uncensored-8bit-8.11GiB.gguf
+    vae=/models/qwen_image_2.1_vae_bf16.safetensors
+    ;;
+  *)
+    echo "unknown model: $model" >&2
+    echo "edit the model= line in $0" >&2
+    exit 1
+    ;;
+esac
+missing=0
+for weight in "$diffusion" "$llm" "$vae"; do
+  host=models/${weight#/models/}
+  if [ ! -f "$host" ]; then
+    echo "missing $host" >&2
+    missing=1
+  fi
+done
+if [ "$missing" -eq 1 ]; then
+  echo "download the file into ./models, then run again. See README2.md" >&2
+  exit 1
+fi
+
+set -- \
+  --diffusion-model "$diffusion" \
+  --llm "$llm" \
+  --vae "$vae" \
+  -p "$prompt" \
+  --steps 8 --cfg-scale 1.0 --sampling-method euler \
+  --sigmas 1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0 \
+  -W 1024 -H 1024 --diffusion-fa -o "$output"
+if [ -n "$count" ]; then
+  set -- "$@" -b "$count"
+fi
+if [ "$seed_set" -eq 1 ]; then
+  set -- "$@" --seed "$seed"
+fi
+exec podman-compose run --rm sd "$@"

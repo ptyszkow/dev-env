@@ -1,0 +1,24 @@
+x-podman:
+  in_pod: false
+
+services:
+  sd:
+    image: ghcr.io/leejet/stable-diffusion.cpp:master-cuda
+    userns_mode: "host"
+    user: "0:0"
+    runtime: crun
+    group_add:
+      - keep-groups
+    devices:
+      - nvidia.com/gpu=all
+    security_opt:
+      - label=disable
+    volumes:
+      - type: bind
+        source: ./models
+        target: /models
+      - type: bind
+        source: ./output
+        target: /output
+    working_dir: /output
+    command: ["--version"]

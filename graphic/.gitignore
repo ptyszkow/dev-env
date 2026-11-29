@@ -1,0 +1,36 @@
+# Weights. Recreate them with the curl steps in README.md and README2.md.
+/models/*
+!/models/.gitkeep
+
+# Hugging Face download cache.
+/cache/
+
+# Generated pictures. ./generate creates this directory.
+/output/
+
+# Local secrets and compose overrides.
+.env
+.env.*
+!.env.example
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml
+
+# Weight files if they land outside models/.
+*.gguf
+*.safetensors
+*.sft
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Editor and OS junk.
+*~
+*.swp
+*.swo
+.DS_Store
+.idea/
+.vscode/
+*.log

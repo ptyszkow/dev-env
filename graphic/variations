@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# How many variations to make for each prompt.
+n=5
+
+# One line per prompt.
+prompts=(
+  'beautifull ship '
+  'beautifull ship '
+)
+
+if [ "$#" -ne 0 ]; then
+  echo "usage: $0" >&2
+  echo "Edit n and prompts in this file." >&2
+  exit 1
+fi
+case $n in
+  *[!0-9]* | '' | 0*)
+    echo "n must be a positive integer" >&2
+    exit 1
+    ;;
+esac
+if [ "${#prompts[@]}" -eq 0 ]; then
+  echo "prompts is empty" >&2
+  exit 1
+fi
+
+stamp=$(date +%Y%m%d%H%M%S)
+total=${#prompts[@]}
+i=0
+for prompt in "${prompts[@]}"; do
+  if [ -z "$prompt" ]; then
+    echo "prompts contains an empty entry" >&2
+    exit 1
+  fi
+  i=$((i + 1))
+  echo "prompt ${i}/${total}: ${prompt}"
+  ./generate -p "$prompt" -o "${stamp}-${i}.png" -n "$n" -s -1
+done
